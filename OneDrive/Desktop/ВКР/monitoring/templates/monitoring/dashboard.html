@@ -1,0 +1,161 @@
+{% extends 'monitoring/base.html' %}
+{% block title %}Панель управления{% endblock %}
+
+{% block content %}
+<div class=".container">
+
+    <div class="row">
+        <div class="col mb-3">
+            <a href="{% url 'computers_list' %}" style="text-decoration: none; color: inherit;">
+                <div class="card text-white bg-primary card-stats">
+                    <div  class="card-body">
+                        <div  class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h2 class="card-title">Компьютеры</h6>
+                                <h6 class="mb-0">Всего {{ total_computers }}</h2>
+                            </div>
+                            <i class="fas fa-desktop fa-4x opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+        
+
+        
+        <div class="col mb-3">
+            <a href="{% url 'packages_list' %}" style="text-decoration: none; color: inherit;">
+                <div class="card text-white bg-success card-stats">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h2 class="card-title">Пакеты</h6>
+                                <h6 class="mb-0">Всего {{ total_packages }}</h2>
+                            </div>
+                            <i class="fas fa-cube fa-3x opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-4">
+            <div class="card h-100">
+                <a href="{% url 'low_root_list' %}" class="text-decoration-none text-reset">
+                    <div class="card-header bg-danger text-white">
+                        <i class="fas fa-exclamation-triangle"></i> Критическая загрузка хранилища
+                        <i class="fas fa-arrow-right float-end"></i>
+                    </div>
+                </a>
+                <div class="card-body">
+                    {% if low_disk_computers %}
+                        <div class="list-group">
+                        {% for computer in low_disk_computers %}
+                            <a href="{% url 'computer_detail' computer.id %}" class="list-group-item list-group-item-action">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <i class="fas fa-desktop"></i> {{ computer.computername }}
+                                    </div>
+                                    <span class="badge bg-danger">Свободно {{ computer.root_free_gb }}Gb из {{computer.root_total_gb}}Gb</span>
+                                </div>
+                                <div class="progress mt-2">
+                                    <div class="progress-bar bg-danger" style="width: {{ computer.root_free_percent }}%"></div>
+                                </div>
+                            </a>
+                        {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-success text-center">
+                            <i class="fas fa-check-circle"></i> Все компьютеры имеют достаточно свободного места
+                        </p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6 mb-4">
+            <div class="card h-100">
+                <a href="{% url 'low_ram_list' %}" class="text-decoration-none text-reset">
+                    <div class="card-header bg-danger text-white">
+                        <i class="fas fa-exclamation-triangle"></i> Критическая загрузка оперативной памяти
+                        <i class="fas fa-arrow-right float-end"></i>
+                    </div>
+                <div class="card-body">
+                    {% if low_ram_computers %}
+                        <ul class="list-group">
+                        {% for computer in low_ram_computers %}
+                            <a href="{% url 'computer_detail' computer.id %}" class="list-group-item list-group-item-action">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <i class="fas fa-desktop"></i> {{ computer.computername }}
+                                    </div>
+                                    <span class="badge bg-danger">{{ computer.ram_free_mb }}/{{computer.ram_total_mb}} Mb</span>
+                                </div>
+                                <div class="progress mt-2">
+                                    <div class="progress-bar bg-danger" style="width: {{computer.ram_free_percent}}%"></div>
+                                </div>
+                            </a>
+                        {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="text-success text-center">
+                        <i class="fas fa-check-circle"></i> Все компьютеры имеют достаточно оперативной памяти
+                        </p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-secondary text-white">
+                    <i class="fas fa-clock"></i> Последние обновления
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Имя компьютера</th>
+                                    <th>IP адрес</th>
+                                    <th>Ядра</th>
+                                    <th>Диски (GB)</th>
+                                    <th>Последний вход</th>
+                                    <th>Действия</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for computer in recent_computers %}
+                                <tr>
+                                    <td>
+                                        <i class="fas fa-desktop"></i>
+                                        {{ computer.computername }}
+                                    </td>
+                                    <td>{{ computer.ip|default:"—" }}</td>
+                                    <td>{{ computer.cpu_cores|default:"—" }}</td>
+                                    <td>{{ computer.disks_total_gb|default:"—" }}</td>
+                                    <td>{{ computer.lastentry|date:"d.m.Y H:i:s" }}</td>
+                                    <td>
+                                        <a href="{% url 'computer_detail' computer.id %}" class="btn btn-sm btn-info">
+                                            <i class="fas fa-info-circle"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="7" class="text-center">Нет компьютеров в базе данных</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

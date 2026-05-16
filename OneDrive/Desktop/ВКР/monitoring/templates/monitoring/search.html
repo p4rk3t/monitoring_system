@@ -1,0 +1,85 @@
+{% extends 'monitoring/base.html' %}
+
+{% block title %}Поиск: {{ query }}{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{% url 'dashboard' %}" class="btn btn-secondary">
+        <i class="fas fa-arrow-left"></i> Назад к дашборду
+    </a>
+</div>
+
+<h2>Результаты поиска: "{{ query }}"</h2>
+
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5><i class="fas fa-desktop"></i> Компьютеры ({{ computers|length }})</h5>
+            </div>
+            <div class="card-body">
+                {% if computers %}
+                    <div class="list-group">
+                    {% for computer in computers %}
+                        <a href="{% url 'computer_detail' computer.id %}" class="list-group-item list-group-item-action">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <i class="fas fa-desktop"></i>
+                                    {{ computer.computername }}
+                                </div>
+                                <small class="text-muted">{{ computer.ip|default:"—" }}</small>
+                            </div>
+                            <small class="text-muted">
+                                Последний вход: {{ computer.lastentry|date:"d.m.Y H:i:s" }}
+                            </small>
+                        </a>
+                    {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted text-center">Компьютеры не найдены</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h5><i class="fas fa-box"></i> Пакеты ({{ packages|length }})</h5>
+            </div>
+            <div class="card-body">
+                {% if packages %}
+                    <div class="list-group">
+                    {% for package in packages %}
+                        <!-- ИСПРАВЛЕНО: передаем name и version -->
+                        <a href="{% url 'package_detail' package.name package.version %}" class="list-group-item list-group-item-action">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <i class="fas fa-cube"></i>
+                                    <strong>{{ package.name }}</strong>
+                                    <span class="text-muted">({{ package.version }})</span>
+                                </div>
+                                <span class="badge bg-info">{{ package.vendor|default:"—" }}</span>
+                            </div>
+                            <small class="text-muted">{{ package.description|truncatechars:80|default:"Нет описания" }}</small>
+                        </a>
+                    {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted text-center">Пакеты не найдены</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if not computers and not packages %}
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="alert alert-info text-center">
+            <i class="fas fa-search"></i> Ничего не найдено по запросу "{{ query }}"
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

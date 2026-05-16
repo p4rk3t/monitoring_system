@@ -1,0 +1,68 @@
+{% extends 'monitoring/base.html' %}
+{% block title %}Версии {{ package_name }}{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{% url 'packages_list' %}" class="btn btn-secondary">
+        <i class="fas fa-arrow-left"></i> Назад к списку пакетов
+    </a>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header bg-primary text-white">
+        <h3><i class="fas fa-box"></i> {{ package_name }}</h3>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <p><strong>Описание:</strong> {{ package_info.description|default:"—" }}</p>
+                <p><strong>Производитель:</strong> {{ package_info.vendor|default:"—" }}</p>
+            </div>
+            <div class="col-md-6">
+                <p><strong>Всего версий:</strong> {{ package_info.versions_count }}</p>
+                <p><strong>Всего установок:</strong> {{ package_info.total_installs }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-success text-white">
+        <h4><i class="fas fa-code-branch"></i> Версии пакета</h4>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Версия</th>
+                        <th>Количество установок</th>
+                        <th>Действия</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for version in versions %}
+                    <tr>
+                        <td>
+                            {{ version.version }}
+                        </td>
+                        <td>
+                            <span class="badge bg-primary">{{ version.install_count }}</span>
+                        </td>
+                        <td>
+                            <a href="{% url 'package_detail' package_name version.version %}" class="btn btn-sm btn-info">
+                                <i class="fas fa-info-circle"></i> Подробнее
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="3" class="text-center">Нет версий</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,69 @@
+<div class="table-responsive">
+    <table class="table table-striped table-hover">
+        <thead class="table-light">
+            <tr>
+                <th>Название пакета</th>
+                <th>Версия</th>
+                <th>Описание</th>
+                <th>Дата сбора</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for cp in packages %}
+            <tr>
+                <td>
+                    <strong>{{ cp.package.name }}</strong>
+                </td>
+                <td>{{ cp.package.version }}</td>
+                <td>{{ cp.package.description|truncatechars:80|default:"—" }}</td>
+                <td>{{ cp.install_date|date:"d.m.Y H:i:s" }}</td>
+                <td>
+                    <a href="{% url 'package_detail' cp.package.name cp.package.version %}" class="btn btn-sm btn-primary">
+                        <i class="fas fa-info-circle"></i> Подробнее
+                    </a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="5" class="text-center py-4">
+                    {% if search_query %}
+                        <i class="fas fa-search"></i> Пакеты по запросу "{{ search_query }}" не найдены
+                    {% else %}
+                        <i class="fas fa-box-open"></i> Нет установленных пакетов
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    
+    <!-- Пагинация -->
+    {% if packages.has_other_pages %}
+    <nav aria-label="Page navigation">
+        <ul class="pagination justify-content-center">
+            {% if packages.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="#" data-page="{{ packages.previous_page_number }}">
+                    <i class="fas fa-chevron-left"></i> Назад
+                </a>
+            </li>
+            {% endif %}
+            
+            <li class="page-item active">
+                <span class="page-link">
+                    Страница {{ packages.number }} из {{ packages.paginator.num_pages }}
+                </span>
+            </li>
+            
+            {% if packages.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="#" data-page="{{ packages.next_page_number }}">
+                    Вперед <i class="fas fa-chevron-right"></i>
+                </a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>

@@ -1,0 +1,420 @@
+{% extends 'monitoring/base.html' %}
+{% block title %}{{ computer.computername }}{% endblock %}
+
+{% block content %}
+<style>
+    canvas {
+        max-height: 400px;
+        width: 100%;
+    }
+    .page-link {
+        cursor: pointer;
+    }
+    .table-hover tbody tr:hover {
+        background-color: rgba(0, 0, 0, 0.05);
+    }
+    #packages-table {
+        transition: opacity 0.3s ease;
+    }
+    .progress {
+        height: 25px;
+    }
+    .progress-bar {
+        line-height: 25px;
+        color: #000;
+        font-weight: 500;
+    }
+</style>
+
+<div class="mb-3">
+    <a href="{% url 'computers_list' %}" class="btn btn-secondary">
+        <i class="fas fa-arrow-left"></i> Назад к списку
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card mb-4 h-100">
+            <div class="card-header bg-primary text-white">
+                <h4><i class="fas fa-desktop"></i> {{ computer.computername }}</h4>
+            </div>
+            <div class="card-body">
+                <table class="table table-borderless">
+                    <tr>
+                        <th width="35%">IP адрес:</th>
+                        <td>{{ computer.ip|default:"—" }}</td>
+                    </tr>
+                    <tr>
+                        <th>Версия ядра:</th>
+                        <td>{{ computer.kernel|default:"—" }}</td>
+                    </tr>
+                    <tr>
+                        <th>Дата сбора данных:</th>
+                        <td>{{ computer.updated_at|date:"d.m.Y H:i:s" }}</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card mb-4 h-100">
+            <div class="card-header bg-info text-white">
+                <h4><i class="fas fa-microchip"></i> Системные ресурсы</h4>
+            </div>
+            <div class="card-body">
+                <table class="table table-borderless">
+                    <tr>
+                        <th width="35%">Количество ядер CPU:</th>
+                        <td>{{ computer.cpu_cores|default:"—" }}</td>
+                    </tr>
+                    <tr>
+                        <th>Оперативная память (RAM):</th>
+                        <td>
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span>Свободно: {{ computer.ram_free_mb|floatformat:0 }} MB ({{ computer.ram_free_percent }}%)</span>
+                                <span>Всего: {{ computer.ram_total_mb|floatformat:0 }} MB</span>
+                            </div>
+                            <div class="progress">
+                                <div class="progress-bar bg-{{ computer.ram_color }}" 
+                                     style="width: {{ computer.ram_free_percent }}%"
+                                     role="progressbar"
+                                     aria-valuenow="{{ computer.ram_free_percent }}" 
+                                     aria-valuemin="0" 
+                                     aria-valuemax="100">
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Области подкачки ОЗУ (Swap):</th>
+                        <td>
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span>Свободно: {{ computer.swap_free_gb|floatformat:1 }} GB ({{ computer.swap_free_percent }}%)</span>
+                                <span>Всего: {{ computer.swap_total_gb|floatformat:1 }} GB</span>
+                            </div>
+                            <div class="progress">
+                                <div class="progress-bar bg-{{ computer.swap_color }}" 
+                                     style="width: {{ computer.swap_free_percent }}%"
+                                     role="progressbar"
+                                     aria-valuenow="{{ computer.swap_free_percent }}" 
+                                     aria-valuemin="0" 
+                                     aria-valuemax="100">
+                                    
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Корневой раздел (Root):</th>
+                        <td>
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span>Свободно: {{ computer.root_free_gb|floatformat:1 }} GB ({{ computer.root_free_percent }}%)</span>
+                                <span>Всего: {{ computer.root_total_gb|floatformat:1 }} GB</span>
+                            </div>
+                            <div class="progress">
+                                <div class="progress-bar bg-{{ computer.root_color }}" 
+                                     style="width: {{ computer.root_free_percent }}%"
+                                     role="progressbar"
+                                     aria-valuenow="{{ computer.root_free_percent }}" 
+                                     aria-valuemin="0" 
+                                     aria-valuemax="100">
+                                    
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Дисковое пространство:</th>
+                        <td>{{ computer.disks_total_gb|default:"—" }} GB</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Графики -->
+<div class="row mt-4 mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h4><i class="fas fa-chart-line"></i> Загруженность ресурсов</h4>
+            </div>
+            <div class="card-body">
+                <canvas id="resourcesChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Установленные пакеты с поиском и пагинацией -->
+<div class="card mt-4">
+    <div class="card-header bg-success text-white">
+        <div class="d-flex justify-content-between align-items-center flex-wrap">
+            <h4 class="mb-0">
+                <i class="fas fa-box"></i> Установленные пакеты 
+                <span  id="packages-count">{{ total_packages_count }}</span>
+            </h4>
+            <div class="d-flex mt-2 mt-md-0">
+                <div class="input-group" style="width: 350px;">
+                    <input type="text" 
+                           id="package-search" 
+                           class="form-control" 
+                           placeholder="Поиск по названию или описанию..."
+                           autocomplete="off">
+                    <button id="search-btn" class="btn btn-light" type="button">
+                        <i class="fas fa-search"></i>
+                    </button>
+                    <button id="reset-btn" class="btn btn-light" type="button" style="display: none;">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="packages-container" class="card-body">
+        <!-- Индикатор загрузки -->
+        <div id="loading-indicator" class="text-center py-4" style="display: none;">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Загрузка...</span>
+            </div>
+            <p class="mt-2">Загрузка пакетов...</p>
+        </div>
+        
+        <!-- Таблица с пакетами -->
+        <div id="packages-table">
+            {% include 'monitoring/_packages_table.html' with packages=packages %}
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// График
+document.addEventListener('DOMContentLoaded', function() {
+    const ctx = document.getElementById('resourcesChart').getContext('2d');
+    
+    // Данные из контекста Django
+    const labels = {{ chart_labels|safe }};
+    const ramData = {{ ram_data|safe }};
+    const swapData = {{ swap_data|safe }};
+    const rootData = {{ root_data|safe }};
+    
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'Использование RAM (%)',
+                    data: ramData,
+                    borderColor: 'rgb(54, 162, 235)',
+                    backgroundColor: 'rgba(54, 162, 235, 0.1)',
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.3,
+                    pointBackgroundColor: 'rgb(54, 162, 235)',
+                    pointBorderColor: '#fff',
+                    pointRadius: 5,
+                    pointHoverRadius: 7
+                },
+                {
+                    label: 'Использование Swap (%)',
+                    data: swapData,
+                    borderColor: 'rgb(255, 99, 132)',
+                    backgroundColor: 'rgba(255, 99, 132, 0.1)',
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.3,
+                    pointBackgroundColor: 'rgb(255, 99, 132)',
+                    pointBorderColor: '#fff',
+                    pointRadius: 5,
+                    pointHoverRadius: 7
+                },
+                {
+                    label: 'Использование Root (%)',
+                    data: rootData,
+                    borderColor: 'rgb(75, 192, 192)',
+                    backgroundColor: 'rgba(75, 192, 192, 0.1)',
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.3,
+                    pointBackgroundColor: 'rgb(75, 192, 192)',
+                    pointBorderColor: '#fff',
+                    pointRadius: 5,
+                    pointHoverRadius: 7
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    position: 'top',
+                },
+                title: {
+                    display: true,
+                    text: 'Динамика использования ресурсов'
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return `${context.dataset.label}: ${context.raw}%`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100,
+                    title: {
+                        display: true,
+                        text: 'Использование (%)'
+                    },
+                    grid: {
+                        color: 'rgba(0, 0, 0, 0.1)'
+                    }
+                },
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Дата и время сбора'
+                    },
+                    grid: {
+                        display: false
+                    }
+                }
+            }
+        }
+    });
+});
+
+// Поиск и пагинация пакетов
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('package-search');
+    const searchBtn = document.getElementById('search-btn');
+    const resetBtn = document.getElementById('reset-btn');
+    const packagesTable = document.getElementById('packages-table');
+    const loadingIndicator = document.getElementById('loading-indicator');
+    const packagesCount = document.getElementById('packages-count');
+    
+    let currentPage = 1;
+    let currentQuery = '';
+    let debounceTimer;
+    
+    // Функция загрузки пакетов
+    function loadPackages(page = 1, query = '') {
+        // Показываем индикатор загрузки
+        if (loadingIndicator) {
+            packagesTable.style.display = 'none';
+            loadingIndicator.style.display = 'block';
+        }
+        
+        const url = `/api/computer/{{ computer.id }}/search-packages/?page=${page}&q=${encodeURIComponent(query)}`;
+        
+        fetch(url, {
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            // Обновляем таблицу
+            packagesTable.innerHTML = data.html;
+            packagesTable.style.display = 'block';
+            
+            // Обновляем счетчик пакетов
+            if (packagesCount) {
+                if (query) {
+                    packagesCount.textContent = `${data.filtered_count} / ${data.total_count}`;
+                } else {
+                    packagesCount.textContent = data.total_count;
+                }
+            }
+            
+            // Обновляем события пагинации
+            attachPaginationEvents();
+            
+            // Показываем/скрываем кнопку сброса
+            if (query) {
+                resetBtn.style.display = 'block';
+            } else {
+                resetBtn.style.display = 'none';
+            }
+            
+            // Скрываем индикатор загрузки
+            if (loadingIndicator) {
+                loadingIndicator.style.display = 'none';
+            }
+            
+            currentPage = page;
+            currentQuery = query;
+        })
+        .catch(error => {
+            console.error('Ошибка:', error);
+            if (loadingIndicator) {
+                loadingIndicator.style.display = 'none';
+                packagesTable.style.display = 'block';
+            }
+        });
+    }
+    
+    // Функция для обработки кликов по пагинации
+    function attachPaginationEvents() {
+        document.querySelectorAll('#packages-table .page-link').forEach(link => {
+            const newLink = link.cloneNode(true);
+            link.parentNode.replaceChild(newLink, link);
+            
+            newLink.addEventListener('click', function(e) {
+                e.preventDefault();
+                const page = this.getAttribute('data-page');
+                if (page) {
+                    loadPackages(parseInt(page), currentQuery);
+                }
+            });
+        });
+    }
+    
+    // Поиск
+    function searchPackages() {
+        const query = searchInput.value.trim();
+        loadPackages(1, query);
+    }
+    
+    // Сброс поиска
+    function resetSearch() {
+        searchInput.value = '';
+        loadPackages(1, '');
+    }
+    
+    // Обработчики событий
+    searchBtn.addEventListener('click', searchPackages);
+    resetBtn.addEventListener('click', resetSearch);
+    
+    // Поиск при нажатии Enter
+    searchInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            searchPackages();
+        }
+    });
+    
+    // Дебаунс для поиска при вводе (задержка 500ms)
+    searchInput.addEventListener('input', function() {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+            const query = searchInput.value.trim();
+            if (query.length >= 2 || query.length === 0) {
+                loadPackages(1, query);
+            }
+        }, 500);
+    });
+    
+    // Инициализация пагинации
+    attachPaginationEvents();
+});
+</script>
+{% endblock %}
