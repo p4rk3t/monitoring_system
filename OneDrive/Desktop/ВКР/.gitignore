@@ -25,3 +25,5 @@ Thumbs.db
 config.py
 secret_keys.py
 *.pkl
+
+*.docx
